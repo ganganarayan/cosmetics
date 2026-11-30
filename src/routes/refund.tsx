@@ -91,7 +91,7 @@ function Refund() {
       <section>
         <h2>How to request a refund or cancel</h2>
         <p>
-          Email <a href="mailto:connect@divineleads.guru">connect@divineleads.guru</a> from the
+          Email <a href="mailto:support@divineleads.io">support@divineleads.io</a> from the
           address on your account with your clinic name and invoice reference. We acknowledge within
           two working days and resolve approved refunds within seven to ten working days, credited
           to the original payment method.

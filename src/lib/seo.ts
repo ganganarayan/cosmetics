@@ -5,7 +5,7 @@ import { SITE_URL } from "./site";
 export const ORG = {
   name: "Divine Leads",
   url: SITE_URL,
-  email: "connect@divineleads.guru",
+  email: "support@divineleads.io",
   telephone: "+91 93568 19176",
   areaServed: "India",
   description: "The AI patient-engine for clinics — booked consultations on autopilot.",

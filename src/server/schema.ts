@@ -7,7 +7,7 @@ export const settingsSchema = z.object({
   assessmentUrl: z.string().default("https://assess.divineleads.guru/a/patient-acquisition-audit"),
   metaPixelId: z.string().default(""),
   ga4Id: z.string().default(""),
-  contactEmail: z.string().default("connect@divineleads.guru"),
+  contactEmail: z.string().default("support@divineleads.io"),
   whatsappNumber: z.string().default("919356819176"),
 });
 export type Settings = z.infer<typeof settingsSchema>;

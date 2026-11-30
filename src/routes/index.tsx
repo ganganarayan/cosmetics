@@ -20,7 +20,7 @@ const JSON_LD = {
       name: "Divine Leads",
       url: SITE_URL,
       description: "The AI patient-engine for clinics — booked consultations on autopilot.",
-      email: "connect@divineleads.guru",
+      email: "support@divineleads.io",
       telephone: "+91 93568 19176",
       areaServed: "IN",
     },

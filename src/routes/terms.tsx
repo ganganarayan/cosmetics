@@ -124,7 +124,7 @@ function Terms() {
       <section>
         <h2>10. Contact</h2>
         <p>
-          <a href="mailto:connect@divineleads.guru">connect@divineleads.guru</a>
+          <a href="mailto:support@divineleads.io">support@divineleads.io</a>
         </p>
       </section>
     </LegalPage>

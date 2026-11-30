@@ -110,7 +110,7 @@ function Privacy() {
         <p>
           You can ask us for a copy of the information we hold about you, ask us to correct it, or
           ask us to delete it. Email{" "}
-          <a href="mailto:connect@divineleads.guru">connect@divineleads.guru</a> and we will respond
+          <a href="mailto:support@divineleads.io">support@divineleads.io</a> and we will respond
           within thirty days. You can unsubscribe from our emails using the link in any message.
         </p>
       </section>
@@ -127,7 +127,7 @@ function Privacy() {
         <h2>Contact</h2>
         <p>
           Questions about privacy:{" "}
-          <a href="mailto:connect@divineleads.guru">connect@divineleads.guru</a>
+          <a href="mailto:support@divineleads.io">support@divineleads.io</a>
         </p>
       </section>
     </LegalPage>
