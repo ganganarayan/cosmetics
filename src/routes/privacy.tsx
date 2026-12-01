@@ -27,7 +27,7 @@ function Privacy() {
       <section>
         <h2>Who we are</h2>
         <p>
-          Divine Leads (&ldquo;we&rdquo;, &ldquo;us&rdquo;) operates divineleads.guru and provides
+          Divine Leads (&ldquo;we&rdquo;, &ldquo;us&rdquo;) operates divineleads.io and provides
           marketing and marketing-automation services to healthcare clinics in India. We are a
           marketing services provider. We do not provide medical advice, treatment or patient care.
         </p>

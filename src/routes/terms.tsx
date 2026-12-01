@@ -27,7 +27,7 @@ function Terms() {
       <section>
         <h2>1. Agreement</h2>
         <p>
-          These terms govern your use of divineleads.guru and any services you engage Divine Leads
+          These terms govern your use of divineleads.io and any services you engage Divine Leads
           to provide. Where we sign a separate proposal or service agreement with you, that document
           takes precedence on anything it addresses specifically.
         </p>

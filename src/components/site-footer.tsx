@@ -75,7 +75,7 @@ export function SiteFooter() {
           treatment, or patient care.
         </p>
         <p className="mt-2 text-[0.8rem] text-muted-foreground">
-          © {new Date().getFullYear()} Divine Leads. cosmetic.divineleads.guru
+          © {new Date().getFullYear()} Divine Leads. cosmetic.divineleads.io
         </p>
       </div>
     </footer>

@@ -61,4 +61,4 @@ Build/run is defined in `nixpacks.toml` and `railway.json`:
 - Build: `npm run build` with `NITRO_PRESET=node-server`
 - Start: `node .output/server/index.mjs`
 
-The public domain is `cosmetic.divineleads.guru` (fronted by Cloudflare — use SSL mode **Full (strict)** and do not cache HTML).
+The public domain is `cosmetic.divineleads.io` (fronted by Cloudflare — use SSL mode **Full (strict)** and do not cache HTML).
