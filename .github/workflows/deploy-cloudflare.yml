@@ -22,7 +22,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # npm install, not npm ci: the lock file is not in sync (same as the Railway build).
+      - run: npm install --no-audit --no-fund
       - name: Build (Cloudflare preset)
         run: npm run build
         env:
