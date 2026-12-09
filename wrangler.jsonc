@@ -1,0 +1,31 @@
+// Cloudflare Worker for cosmetic.divineleads.io. Nitro (NITRO_PRESET=cloudflare-module)
+// merges this into .output/server/wrangler.json and adds main + assets; deploy with
+// `npx wrangler deploy` (production) or `npx wrangler deploy --env staging`.
+// Secrets (wrangler secret put, per env): STORE_TOKEN, SESSION_SECRET, ADMIN_PASSWORD.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cosmetics",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  "vars": {
+    "NODE_ENV": "production",
+    "ANALYTICS_URL": "https://analytics.divineleads.io",
+    "ANALYTICS_SITE": "cosmetics",
+    "STORE_URL": "https://analytics.divineleads.io"
+  },
+  "env": {
+    "staging": {
+      "name": "cosmetics-staging",
+      "workers_dev": true,
+      "vars": {
+        "NODE_ENV": "production",
+        "ANALYTICS_URL": "https://orbitq-powertools-staging.up.railway.app",
+        "ANALYTICS_SITE": "cosmetics",
+        "STORE_URL": "https://orbitq-powertools-staging.up.railway.app",
+        "NOINDEX": "1"
+      }
+    }
+  }
+}

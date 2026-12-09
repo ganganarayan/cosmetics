@@ -1,11 +1,7 @@
-// Server-only JSON data layer. Persists under DATA_DIR (a Railway volume in
-// production). Kept deliberately small and swappable — moving to SQLite/Postgres
-// later means reimplementing only this module.
+// Server-only data layer: settings, content and counters, kept in the central
+// collector's database (see storeConfig below). Swapping storage again means
+// reimplementing only this module.
 import "@tanstack/react-start/server-only";
-
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { join, dirname } from "node:path";
-import { randomUUID } from "node:crypto";
 
 import {
   analyticsSchema,
@@ -20,47 +16,74 @@ import {
 } from "./schema";
 import { z } from "zod";
 
-const DATA_DIR = process.env["DATA_DIR"] ?? "./data";
+// The site has no disk of its own (it runs on Cloudflare). Settings, content and
+// the counters live in the central collector's database on Railway, reached over
+// HTTPS with a namespace token:
+//   STORE_URL    collector origin, e.g. https://analytics.divineleads.io
+//   STORE_TOKEN  the "cosmetics" token from the collector's STORE_TOKENS
+// Reads fall back to the defaults when the store is unreachable, so the public
+// site never breaks; admin saves report the failure instead.
+const NS = "cosmetics";
+const TIMEOUT_MS = 5000;
 
-const FILES = {
-  settings: "settings.json",
-  content: "content.json",
-  analytics: "analytics.json",
-} as const;
-
-// Per-file write queue so concurrent writes to the same file never interleave.
-const locks = new Map<string, Promise<unknown>>();
-function withLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
-  const prev = locks.get(file) ?? Promise.resolve();
-  const next = prev.then(fn, fn);
-  locks.set(
-    file,
-    next.catch(() => {}),
-  );
-  return next;
+function storeConfig(): { url: string; token: string } | null {
+  const url = (process.env["STORE_URL"] ?? "").replace(/\/+$/, "");
+  const token = process.env["STORE_TOKEN"] ?? "";
+  return url && token ? { url, token } : null;
 }
 
-async function readJson<T>(file: string, schema: z.ZodType<T>, fallback: T): Promise<T> {
+async function call(path: string, init: RequestInit = {}): Promise<Response | null> {
+  const cfg = storeConfig();
+  if (!cfg) return null;
   try {
-    const raw = await readFile(join(DATA_DIR, file), "utf8");
-    const parsed = schema.safeParse(JSON.parse(raw));
+    return await fetch(`${cfg.url}/api/store/${NS}${path}`, {
+      ...init,
+      headers: { authorization: `Bearer ${cfg.token}`, "content-type": "application/json" },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function readDoc<T>(
+  name: string,
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  fallback: T,
+): Promise<T> {
+  const res = await call(`/docs/${name}`);
+  if (!res || !res.ok) return fallback;
+  try {
+    const json = (await res.json()) as { body?: unknown };
+    const parsed = schema.safeParse(json.body);
     return parsed.success ? parsed.data : fallback;
   } catch {
     return fallback;
   }
 }
 
-async function writeJson<T>(file: string, schema: z.ZodType<T>, value: T): Promise<T> {
+async function writeDoc<T>(
+  name: string,
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  value: T,
+): Promise<T> {
   const data = schema.parse(value);
-  return withLock(file, async () => {
-    const path = join(DATA_DIR, file);
-    await mkdir(dirname(path), { recursive: true });
-    const tmp = `${path}.${randomUUID()}.tmp`;
-    await writeFile(tmp, JSON.stringify(data, null, 2), "utf8");
-    await rename(tmp, path);
-    return data;
+  const res = await call(`/docs/${name}`, { method: "PUT", body: JSON.stringify(data) });
+  if (!res || !res.ok) throw new Error("Could not save. The data store did not answer, try again.");
+  return data;
+}
+
+async function bump(bucket: keyof Omit<Analytics, "updatedAt">, key: string): Promise<void> {
+  await call("/counters", {
+    method: "POST",
+    body: JSON.stringify({ bucket, key: key.slice(0, 300) }),
   });
 }
+
+const FILES = {
+  settings: "settings",
+  content: "content",
+} as const;
 
 // --- Settings -------------------------------------------------------------
 // On first read (no file yet) seed from env so a fresh deploy keeps whatever
@@ -76,39 +99,44 @@ function seededSettings(): Settings {
 }
 
 export function getSettings(): Promise<Settings> {
-  return readJson(FILES.settings, settingsSchema, seededSettings());
+  return readDoc(FILES.settings, settingsSchema, seededSettings());
 }
 export function saveSettings(value: Settings): Promise<Settings> {
-  return writeJson(FILES.settings, settingsSchema, value);
+  return writeDoc(FILES.settings, settingsSchema, value);
 }
 
 // --- Content --------------------------------------------------------------
 export function getContent(): Promise<Content> {
-  return readJson(FILES.content, contentSchema, DEFAULT_CONTENT);
+  return readDoc(FILES.content, contentSchema, DEFAULT_CONTENT);
 }
 export function saveContent(value: Content): Promise<Content> {
-  return writeJson(FILES.content, contentSchema, value);
+  return writeDoc(FILES.content, contentSchema, value);
 }
 
 // --- Analytics (lightweight aggregate counters) ---------------------------
-export function getAnalytics(): Promise<Analytics> {
-  return readJson(FILES.analytics, analyticsSchema, DEFAULT_ANALYTICS);
+export async function getAnalytics(): Promise<Analytics> {
+  const res = await call("/counters");
+  if (!res || !res.ok) return DEFAULT_ANALYTICS;
+  try {
+    const json = (await res.json()) as { counters?: Record<string, unknown>; updated_ts?: number };
+    const c = json.counters ?? {};
+    const parsed = analyticsSchema.safeParse({
+      pageViews: c["pageViews"] ?? {},
+      ctaClicks: c["ctaClicks"] ?? {},
+      botHits: c["botHits"] ?? {},
+      updatedAt: json.updated_ts ? new Date(json.updated_ts).toISOString() : "",
+    });
+    return parsed.success ? parsed.data : DEFAULT_ANALYTICS;
+  } catch {
+    return DEFAULT_ANALYTICS;
+  }
 }
-export async function incrementPageView(path: string): Promise<void> {
-  const a = await getAnalytics();
-  a.pageViews[path] = (a.pageViews[path] ?? 0) + 1;
-  a.updatedAt = new Date().toISOString();
-  await writeJson(FILES.analytics, analyticsSchema, a);
+export function incrementPageView(path: string): Promise<void> {
+  return bump("pageViews", path);
 }
-export async function incrementCta(location: string): Promise<void> {
-  const a = await getAnalytics();
-  a.ctaClicks[location] = (a.ctaClicks[location] ?? 0) + 1;
-  a.updatedAt = new Date().toISOString();
-  await writeJson(FILES.analytics, analyticsSchema, a);
+export function incrementCta(location: string): Promise<void> {
+  return bump("ctaClicks", location);
 }
-export async function incrementBotHit(bot: string): Promise<void> {
-  const a = await getAnalytics();
-  a.botHits[bot] = (a.botHits[bot] ?? 0) + 1;
-  a.updatedAt = new Date().toISOString();
-  await writeJson(FILES.analytics, analyticsSchema, a);
+export function incrementBotHit(bot: string): Promise<void> {
+  return bump("botHits", bot);
 }

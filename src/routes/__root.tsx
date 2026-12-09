@@ -17,6 +17,11 @@ import { AnalyticsScripts } from "@/components/analytics-scripts";
 import { SITE_URL } from "@/lib/site";
 
 const GSC_VERIFICATION = import.meta.env["VITE_GSC_VERIFICATION"] as string | undefined;
+// Central collector (Power Tools repo). Staging builds point at the staging collector.
+const ANALYTICS_URL = (
+  (import.meta.env["VITE_ANALYTICS_URL"] as string | undefined) ??
+  "https://analytics.divineleads.io"
+).replace(/\/+$/, "");
 
 function NotFoundComponent() {
   return (
@@ -132,6 +137,9 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        {/* Central analytics: clicks, client navigations, and the visitor id on links
+            to the owner's other domains. Full page loads are logged at the edge. */}
+        <script src={`${ANALYTICS_URL}/a.js`} data-site="cosmetics" defer />
       </head>
       <body>
         {children}
@@ -158,6 +166,8 @@ function PageViewTracker() {
       return;
     }
     void trackView({ data: { path: pathname } }).catch(() => {});
+    const pt = (window as unknown as { ptAnalytics?: { pageview?: () => void } }).ptAnalytics;
+    pt?.pageview?.();
   }, [pathname]);
   return null;
 }

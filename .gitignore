@@ -31,3 +31,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Wrangler local state and generated deploy redirect
+.wrangler

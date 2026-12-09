@@ -6,8 +6,9 @@ import { nitro } from "nitro/vite";
 import viteReact from "@vitejs/plugin-react";
 
 // Standalone TanStack Start config (no Lovable build wrapper).
-// Builds an SSR Node server via Nitro's `node-server` preset, producing
-// `.output/server/index.mjs` (run with `node .output/server/index.mjs`).
+// NITRO_PRESET picks the target: "cloudflare-module" for the Cloudflare Worker
+// (set by .github/workflows/deploy-cloudflare.yml, deployed with wrangler.jsonc),
+// otherwise the Node server for Railway (`node .output/server/index.mjs`).
 // The `@` path alias comes from tsconfig `paths` via vite-tsconfig-paths.
 export default defineConfig({
   resolve: {
@@ -27,7 +28,7 @@ export default defineConfig({
     tanstackStart({
       server: { entry: "server" },
     }),
-    nitro({ preset: "node-server" }),
+    nitro({ preset: process.env["NITRO_PRESET"] ?? "node-server" }),
     viteReact(),
   ],
 });

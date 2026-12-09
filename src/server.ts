@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { logPageview } from "./lib/edge-log";
 
 // Content-Security-Policy allowing the app's own inline hydration scripts/styles,
 // Google Fonts, and GA4 + Meta Pixel. 'unsafe-inline' is required for TanStack
@@ -14,8 +15,8 @@ const CSP = [
   "img-src 'self' data: https:",
   "font-src 'self' https://fonts.gstatic.com data:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net https://www.google-analytics.com",
-  "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://connect.facebook.net",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net https://www.google-analytics.com https://analytics.divineleads.io https://orbitq-powertools-staging.up.railway.app",
+  "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://connect.facebook.net https://analytics.divineleads.io https://orbitq-powertools-staging.up.railway.app",
   "form-action 'self'",
 ].join("; ");
 
@@ -78,12 +79,24 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+// Deploy verification: the Worker gets GIT_SHA from the deploy workflow, Railway
+// sets RAILWAY_GIT_COMMIT_SHA.
+function versionResponse(env: unknown): Response {
+  const e = (env ?? {}) as { GIT_SHA?: string };
+  const sha = e.GIT_SHA ?? process.env["RAILWAY_GIT_COMMIT_SHA"] ?? null;
+  return new Response(JSON.stringify({ sha }), {
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    if (new URL(request.url).pathname === "/api/version") return versionResponse(env);
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
+      const page = await normalizeCatastrophicSsrResponse(response);
+      return withSecurityHeaders(logPageview(request, page, env, ctx));
     } catch (error) {
       console.error(error);
       return withSecurityHeaders(
