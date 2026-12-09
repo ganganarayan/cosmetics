@@ -16,6 +16,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      # Job level, so the Deploy step's if can see whether the secret exists.
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,8 +32,24 @@ jobs:
         env:
           NITRO_PRESET: cloudflare-module
           VITE_ANALYTICS_URL: ${{ github.ref_name == 'main' && 'https://analytics.divineleads.io' || 'https://orbitq-powertools-staging.up.railway.app' }}
+      # The built Worker, kept for 7 days so a deploy can be repeated without a rebuild.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worker-${{ github.ref_name }}-${{ github.sha }}
+          path: |
+            .output
+            .wrangler/deploy
+          include-hidden-files: true
+          retention-days: 7
       - name: Deploy
-        run: npx --yes wrangler@4 deploy ${{ github.ref_name == 'main' && ' ' || '--env staging' }} --var GIT_SHA:${{ github.sha }}
+        if: ${{ env.CF_TOKEN != '' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          STAGING: https://orbitq-powertools-staging.up.railway.app
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            npx --yes wrangler@4 deploy --var GIT_SHA:${{ github.sha }}
+          else
+            npx --yes wrangler@4 deploy --name cosmetics-staging --var ANALYTICS_URL:$STAGING --var STORE_URL:$STAGING --var GIT_SHA:${{ github.sha }}
+          fi
