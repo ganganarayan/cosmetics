@@ -79,11 +79,29 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+// On Cloudflare, Nitro does not pass the Worker env and context to this entry;
+// it attaches them to the request (request.runtime.cloudflare, request.waitUntil)
+// and to globalThis.__env__. On Railway none of these exist.
+type WaitUntil = (p: Promise<unknown>) => void;
+type CfRequest = Request & {
+  waitUntil?: WaitUntil;
+  runtime?: { cloudflare?: { env?: unknown; context?: { waitUntil?: WaitUntil } } };
+};
+function workerBindings(request: Request): { env: unknown; ctx: { waitUntil?: WaitUntil } } {
+  const r = request as CfRequest;
+  const cf = r.runtime?.cloudflare;
+  const env = cf?.env ?? (globalThis as { __env__?: unknown }).__env__ ?? {};
+  const context = cf?.context;
+  const waitUntil =
+    r.waitUntil ?? (context?.waitUntil ? context.waitUntil.bind(context) : undefined);
+  return { env, ctx: waitUntil ? { waitUntil } : {} };
+}
+
 // Deploy verification: the Worker gets GIT_SHA from the deploy workflow, Railway
 // sets RAILWAY_GIT_COMMIT_SHA.
 function versionResponse(env: unknown): Response {
   const e = (env ?? {}) as { GIT_SHA?: string };
-  const sha = e.GIT_SHA ?? process.env["RAILWAY_GIT_COMMIT_SHA"] ?? null;
+  const sha = e.GIT_SHA ?? process.env["GIT_SHA"] ?? process.env["RAILWAY_GIT_COMMIT_SHA"] ?? null;
   return new Response(JSON.stringify({ sha }), {
     headers: { "content-type": "application/json", "cache-control": "no-store" },
   });
@@ -91,12 +109,13 @@ function versionResponse(env: unknown): Response {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
-    if (new URL(request.url).pathname === "/api/version") return versionResponse(env);
+    const cf = workerBindings(request);
+    if (new URL(request.url).pathname === "/api/version") return versionResponse(cf.env);
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const page = await normalizeCatastrophicSsrResponse(response);
-      return withSecurityHeaders(logPageview(request, page, env, ctx));
+      return withSecurityHeaders(logPageview(request, page, cf.env, cf.ctx));
     } catch (error) {
       console.error(error);
       return withSecurityHeaders(
