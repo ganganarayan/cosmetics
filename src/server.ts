@@ -15,8 +15,8 @@ const CSP = [
   "img-src 'self' data: https:",
   "font-src 'self' https://fonts.gstatic.com data:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net https://www.google-analytics.com https://analytics.divineleads.io https://orbitq-powertools-staging.up.railway.app",
-  "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://connect.facebook.net https://analytics.divineleads.io https://orbitq-powertools-staging.up.railway.app",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net https://www.google-analytics.com https://analytics.divineleads.io https://powertools.staging.divineleads.io https://app.content360.divineleads.io",
+  "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://connect.facebook.net https://analytics.divineleads.io https://powertools.staging.divineleads.io https://app.content360.divineleads.io",
   "form-action 'self'",
 ].join("; ");
 
